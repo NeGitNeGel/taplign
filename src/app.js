@@ -36,20 +36,37 @@ function readSubtitle() {
   return parseSubtitles(text);
 }
 
+// Shows on both sets of buttons which file is loaded.
+function named(kind, name) {
+  for (const el of document.querySelectorAll(`[data-name="${kind}"]`)) {
+    el.textContent = name;
+    el.removeAttribute('data-t');
+    el.closest('.slot').classList.add('filled');
+  }
+}
+
 async function load(files) {
+  let problem = '';
   for (const file of files) {
     if (/\.(srt|vtt)$/i.test(file.name)) {
       state.bytes = new Uint8Array(await file.arrayBuffer());
       state.name = file.name.replace(/\.(srt|vtt)$/i, '');
       $('encoding').value = 'auto';
-      setCues(readSubtitle());
+      const cues = readSubtitle();
+      setCues(cues);
+      if (cues.length) named('sub', file.name);
+      else problem = 'noCues';
     } else {
       setMedia(file);
+      named('video', file.name);
     }
   }
   if (!files.length) return;
-  show(true);
-  say(!state.bytes && !state.cues.length ? 'needSub' : !state.cues.length ? 'noCues' : !video.getAttribute('src') ? 'needVideo' : '');
+  // Move on once both are there.
+  const ready = Boolean(video.getAttribute('src')) && state.cues.length > 0;
+  if (ready) show(true);
+  $('startMessage').textContent = problem ? t(problem) : '';
+  say(problem);
 }
 
 function show(working) {
@@ -213,10 +230,14 @@ $('search').placeholder = t('search');
 $('search').setAttribute('aria-label', t('search'));
 $('encoding').append(new Option(t('auto'), 'auto'), ...ENCODINGS.map((e) => new Option(e, e)));
 
-for (const id of ['files', 'more']) {
+for (const id of ['videoFile', 'subFile', 'videoFile2', 'subFile2']) {
   $(id).addEventListener('change', (e) => { load([...e.target.files]); e.target.value = ''; });
 }
-$('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('files').click(); } });
+for (const slot of document.querySelectorAll('.slot')) {
+  slot.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); slot.querySelector('input').click(); }
+  });
+}
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
 addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); load([...e.dataTransfer.files]); });
@@ -226,6 +247,8 @@ $('demo').addEventListener('click', () => {
   state.bytes = new TextEncoder().encode(toSrt(demoSubtitles()));
   $('encoding').value = 'auto';
   setMedia(demoAudio());
+  named('video', 'demo.wav');
+  named('sub', 'demo.srt');
   setCues(readSubtitle());
   show(true);
   say('demoNote');

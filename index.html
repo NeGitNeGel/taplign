@@ -19,15 +19,40 @@
   <section id="start">
     <h1 data-t="title">Subtitles out of sync? Fix them in one click.</h1>
     <p class="lead" data-t="lead">Drop your video and subtitle file. taplign listens for speech and moves the lines to match. Nothing is uploaded.</p>
-    <label id="drop" tabindex="0">
-      <input id="files" type="file" multiple accept="video/*,audio/*,.srt,.vtt,.mkv">
-      <strong data-t="drop">Drop files here or click to choose</strong>
-      <span data-t="dropHint">Video or audio + .srt / .vtt</span>
-    </label>
+    <div class="slots">
+      <label class="slot" tabindex="0" data-for="video">
+        <input id="videoFile" type="file" accept="video/*,audio/*,.mkv">
+        <span class="icon" aria-hidden="true">🎬</span>
+        <strong data-t="addVideo">Add video</strong>
+        <span class="name" data-name="video" data-t="videoHint">Video or audio file</span>
+      </label>
+      <label class="slot" tabindex="0" data-for="sub">
+        <input id="subFile" type="file" accept=".srt,.vtt">
+        <span class="icon" aria-hidden="true">💬</span>
+        <strong data-t="addSub">Add subtitle</strong>
+        <span class="name" data-name="sub" data-t="subHint">.srt or .vtt file</span>
+      </label>
+    </div>
+    <p class="hint" data-t="dropHint">You can also drag both files onto this page.</p>
+    <p id="startMessage" role="status"></p>
     <button id="demo" class="ghost" type="button" data-t="demo">Try the demo</button>
   </section>
 
   <section id="work" hidden>
+    <div class="slots">
+      <label class="slot" tabindex="0" data-for="video2">
+        <input id="videoFile2" type="file" accept="video/*,audio/*,.mkv">
+        <span class="icon" aria-hidden="true">🎬</span>
+        <strong data-t="addVideo">Add video</strong>
+        <span class="name" data-name="video" data-t="videoHint">Video or audio file</span>
+      </label>
+      <label class="slot" tabindex="0" data-for="sub2">
+        <input id="subFile2" type="file" accept=".srt,.vtt">
+        <span class="icon" aria-hidden="true">💬</span>
+        <strong data-t="addSub">Add subtitle</strong>
+        <span class="name" data-name="sub" data-t="subHint">.srt or .vtt file</span>
+      </label>
+    </div>
     <div class="stage">
       <div class="screen">
         <video id="video" controls playsinline></video>
@@ -64,7 +89,6 @@
           <label for="encoding" data-t="encoding">Broken letters? Encoding</label>
           <select id="encoding"></select>
         </div>
-        <label class="ghost add"><span data-t="add">Add another file</span><input id="more" type="file" multiple accept="video/*,audio/*,.srt,.vtt,.mkv"></label>
       </div>
     </div>
     <div class="list">

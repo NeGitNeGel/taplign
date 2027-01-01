@@ -8,7 +8,7 @@
 
 ## Automatic
 
-1. Drop your video (or audio) and your `.srt` / `.vtt` file.
+1. Press **Add video** and **Add subtitle** (or drag both files onto the page).
 2. Press **Sync automatically**.
 3. Play a few lines to check, then download.
 
