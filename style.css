@@ -27,7 +27,8 @@ video { display: block; width: 100%; aspect-ratio: 16 / 9; }
 #overlay { position: absolute; left: 5%; right: 5%; bottom: 56px; text-align: center; white-space: pre-line; color: #fff; font-size: clamp(15px, 2.2vw, 22px); text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
 .auto { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 #auto { flex: 1; padding: 12px; font-size: 17px; }
-#force, #undo { padding: 12px 16px; }
+.ref { margin: 8px 0 0; text-align: center; }
+#undo { padding: 12px 16px; }
 .manual { margin: 0 0 6px; font-weight: 600; }
 #message:empty { display: none; }
 #message { background: var(--soft); border-radius: 9px; padding: 8px 12px; }
@@ -51,7 +52,7 @@ video { display: block; width: 100%; aspect-ratio: 16 / 9; }
   .list { position: static; height: 60vh; }
   .stage { display: contents; }
   .screen { position: sticky; top: 0; z-index: 2; order: 0; }
-  .auto { order: 1; margin: 0; }
+  .auto, .ref { order: 1; margin: 0; }
   #message { order: 1; margin: 0; }
   .list { order: 2; }
   .panel { order: 3; margin: 0; }

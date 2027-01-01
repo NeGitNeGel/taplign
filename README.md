@@ -35,6 +35,24 @@ Many browsers cannot decode these. Make an AAC copy of the audio with [ffmpeg](h
 ffmpeg -i film.mkv -vn -ac 2 -c:a aac audio.m4a
 ```
 
+## Subtitles made for another release
+
+When the offset changes along the film, one shift cannot fix it.
+
+- **From the audio:** taplign places each line on its own. The result is approximate, and it only follows changes within 30 s of the main offset: in the film below the opening minutes stayed wrong.
+- **From a reference subtitle:** if you have one that already fits the film, in any language, add it under the button. Your lines take its timing. This is instant, needs no audio and is more accurate.
+
+Measured once on one real 2 h 52 min film with a subtitle made for a different release, counting lines that start within 0.5 s of a line in a subtitle known to fit:
+
+| | Lines |
+| --- | --- |
+| Unchanged (same as chance) | 18% |
+| One shift for the whole film | 34% |
+| Line by line, from the audio | 68–69% |
+| From a reference subtitle | 80–81% |
+
+Lines that the two translations split differently cannot match, so 100% is not reachable with this measure.
+
 ## By hand
 
 For the cases automatic sync cannot solve:

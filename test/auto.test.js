@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { speechActivity, findSync, applySync } from '../src/auto.js';
+import { speechActivity, findSync, applySync, alignPieces, applyPieces, alignToReference } from '../src/auto.js';
 
 const RATE = 8000;
 
@@ -48,4 +48,34 @@ test('is not confident when the subtitle belongs to something else', () => {
 test('is not confident on silence or constant noise', () => {
   const silent = speechActivity(new Float32Array(RATE * 60), RATE);
   assert.equal(findSync(scene(1).cues, silent).confident, false);
+});
+
+const within = (got, want, ms) => got.filter((c, i) => Math.abs(c.start - want[i].start) <= ms).length / got.length;
+const cut = (cues) => cues.map((c, i) => {
+  const extra = i < 15 ? 4000 : i < 28 ? 13000 : 7000;
+  return { ...c, start: c.start + extra, end: c.end + extra };
+});
+
+test('follows an offset that changes along the film', () => {
+  const { cues, samples } = scene(23);
+  const broken = cut(cues);
+  const activity = speechActivity(samples, RATE);
+  const offsets = alignPieces(broken, activity, -8000);
+  assert.ok(within(applyPieces(broken, offsets), cues, 300) >= 0.9, String(within(applyPieces(broken, offsets), cues, 300)));
+});
+
+test('aligns to a fitting subtitle in another language exactly', () => {
+  const { cues } = scene(31, 120);
+  const reference = cues.map((c) => ({ ...c, text: 'other language' }));
+  const jittered = cut(cues).map((c, i) => ({ ...c, start: c.start + ((i % 5) - 2) * 80 }));
+  const result = alignToReference(jittered, reference);
+  assert.ok(result.matched >= 0.95, String(result.matched));
+  assert.ok(within(result.cues, cues, 20) >= 0.95);
+});
+
+test('with a reference, follows a jump of more than a minute', () => {
+  const { cues } = scene(47, 120);
+  const broken = cues.map((c, i) => ({ ...c, start: c.start + (i < 12 ? 5000 : 75000), end: c.end + (i < 12 ? 5000 : 75000) }));
+  const result = alignToReference(broken, cues);
+  assert.ok(within(result.cues, cues, 50) >= 0.95, String(within(result.cues, cues, 50)));
 });

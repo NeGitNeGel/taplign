@@ -123,3 +123,89 @@ export function findSync(cues, activity, { maxShift = 300000, halves = true, rat
 
 export const applySync = (cues, { shift, ratio }) =>
   cues.map((c) => ({ ...c, start: Math.round(c.start * ratio + shift), end: Math.round(c.end * ratio + shift) }));
+
+// For subtitles made for another release: the offset changes along the film.
+// Picks one offset per cue, around `base`, changing it only when that pays for
+// itself: small drifts cost a little per second, a jump costs a fixed amount.
+export function alignPieces(cues, activity, base, { range = 30000, step = 100, jump = 6, slope = 0.8 } = {}) {
+  const n = activity.length;
+  const mean = activity.reduce((s, v) => s + v, 0) / (n || 1);
+  const sum = new Float64Array(n + 1);
+  let variance = 0;
+  for (let i = 0; i < n; i++) {
+    sum[i + 1] = sum[i] + activity[i] - mean;
+    variance += (activity[i] - mean) ** 2;
+  }
+  if (!cues.length || !variance) return cues.map(() => base);
+  const unit = Math.sqrt(variance / n) * (2000 / FRAME_MS);
+  const at = (i) => sum[Math.max(0, Math.min(n, i))];
+  const states = Math.round((2 * range) / step) + 1;
+  const drift = (slope * step) / 1000;
+  let score = new Float64Array(states);
+  const back = [];
+  for (const cue of cues) {
+    const value = score.slice();
+    const from = new Int32Array(states).map((_, i) => i);
+    const take = (i, j, cost) => {
+      if (value[j] - cost > value[i]) { value[i] = value[j] - cost; from[i] = from[j]; }
+    };
+    for (let i = 1; i < states; i++) take(i, i - 1, drift);
+    for (let i = states - 2; i >= 0; i--) take(i, i + 1, drift);
+    let best = 0;
+    for (let i = 1; i < states; i++) if (score[i] > score[best]) best = i;
+    for (let i = 0; i < states; i++) {
+      if (score[best] - jump > value[i]) { value[i] = score[best] - jump; from[i] = best; }
+      const offset = base - range + i * step;
+      const a = Math.round((cue.start + offset) / FRAME_MS), b = Math.round((cue.end + offset) / FRAME_MS);
+      // Speech under the cue, plus a bonus when speech starts where the cue starts.
+      const onset = at(a + 12) - at(a) - (at(a) - at(a - 12));
+      value[i] += (at(b) - at(a) + onset) / unit;
+    }
+    score = value;
+    back.push(from);
+  }
+  let i = 0;
+  for (let k = 1; k < states; k++) if (score[k] > score[i]) i = k;
+  const offsets = new Array(cues.length);
+  for (let c = cues.length - 1; c >= 0; c--) {
+    offsets[c] = base - range + i * step;
+    i = back[c][i];
+  }
+  return offsets;
+}
+
+// Moves each cue by its own offset and trims overlaps with the next line.
+export function applyPieces(cues, offsets, ratio = 1) {
+  const out = cues.map((c, i) => {
+    const start = Math.round(c.start * ratio + offsets[i]);
+    return { ...c, start, end: Math.round(start + (c.end - c.start) * ratio) };
+  });
+  out.forEach((c, i) => {
+    const next = out[i + 1];
+    if (next && next.start > c.start && c.end > next.start) c.end = next.start;
+  });
+  return out;
+}
+
+// Aligns to a subtitle that already fits the film (any language). Its timing is
+// exact, so lines that land close to one of its lines take that start time.
+export function alignToReference(cues, reference, { snap = 700 } = {}) {
+  const signal = new Float32Array(Math.ceil((Math.max(...reference.map((c) => c.end)) + 1000) / FRAME_MS));
+  for (const c of reference) signal.fill(1, Math.max(0, Math.round(c.start / FRAME_MS)), Math.round(c.end / FRAME_MS));
+  const { shift, ratio } = findSync(cues, signal, { maxShift: 600000, halves: false });
+  const scaled = cues.map((c) => ({ ...c, start: c.start * ratio, end: c.end * ratio }));
+  // A clean signal can be searched widely: releases differ by minutes, not seconds.
+  const moved = applyPieces(cues, alignPieces(scaled, signal, shift, { range: 180000, jump: 4 }), ratio);
+  const starts = reference.map((c) => c.start).sort((a, b) => a - b);
+  let matched = 0, j = 0;
+  for (const cue of moved) {
+    while (j + 1 < starts.length && Math.abs(starts[j + 1] - cue.start) <= Math.abs(starts[j] - cue.start)) j++;
+    while (j > 0 && Math.abs(starts[j - 1] - cue.start) < Math.abs(starts[j] - cue.start)) j--;
+    if (Math.abs(starts[j] - cue.start) <= snap) {
+      cue.end += starts[j] - cue.start;
+      cue.start = starts[j];
+      matched++;
+    }
+  }
+  return { cues: moved, matched: matched / (cues.length || 1) };
+}

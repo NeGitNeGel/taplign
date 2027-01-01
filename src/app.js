@@ -1,12 +1,12 @@
 import { ENCODINGS, decodeBytes, parseSubtitles, makeMapper, retime, formatTime, toSrt, toVtt } from './subs.js';
 import { demoAudio, demoSubtitles } from './demo.js';
-import { findSync, applySync } from './auto.js';
+import { findSync, applySync, alignPieces, applyPieces, alignToReference } from './auto.js';
 import { listen } from './listen.js';
 import { t, translatePage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
-const state = { job: null, source: [], media: null, ratio: 1, found: null, cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
+const state = { job: null, source: [], media: null, ratio: 1, pieces: false, cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
 
 const say = (key) => { $('message').textContent = key ? t(key) : ''; };
 const clock = (ms) => formatTime(ms, '.').slice(0, -2);
@@ -14,7 +14,6 @@ const clock = (ms) => formatTime(ms, '.').slice(0, -2);
 function setMedia(blob) {
   state.job?.abort();
   state.media = blob;
-  offer(null);
   URL.revokeObjectURL(state.url);
   state.url = URL.createObjectURL(blob);
   video.src = state.url;
@@ -23,7 +22,7 @@ function setMedia(blob) {
 function setCues(cues) {
   state.source = state.cues = cues;
   state.ratio = 1;
-  offer(null);
+  state.pieces = false;
   $('undo').hidden = true;
   state.anchors = [];
   state.nudge = 0;
@@ -101,7 +100,12 @@ function update() {
   }));
   const first = state.cues[0];
   const shift = first ? (state.timed[0].start - state.source[0].start) / 1000 : 0;
-  $('stats').textContent = `${t('shift')} ${shift >= 0 ? '+' : ''}${shift.toFixed(2)}s · ${t('speed')} ×${(map.speed / state.ratio).toFixed(4)}`;
+  let amount = `${shift >= 0 ? '+' : ''}${shift.toFixed(2)}s`;
+  if (state.pieces && state.timed.length) {
+    const moved = state.timed.map((c, i) => (c.start - state.source[i].start) / 1000).sort((x, y) => x - y);
+    amount = `${moved[0].toFixed(1)}s … ${moved[moved.length - 1].toFixed(1)}s`;
+  }
+  $('stats').textContent = `${t('shift')} ${amount}` + (state.pieces ? '' : ` · ${t('speed')} ×${(map.speed / state.ratio).toFixed(4)}`);
   if (map.uneven) say('uneven');
   else if ($('message').textContent === t('uneven')) say('');
   $('saveSrt').disabled = $('saveVtt').disabled = !state.cues.length;
@@ -139,27 +143,33 @@ function save(ext, write) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Holds a low-confidence result until the user decides to use it anyway.
-function offer(found) {
-  state.found = found;
-  $('force').hidden = !found;
-}
-
-function useSync(found) {
-  state.cues = applySync(state.source, found);
-  state.ratio = found.ratio;
+function useCues(cues, ratio, pieces = false) {
+  state.cues = cues;
+  state.ratio = ratio;
+  state.pieces = pieces;
   state.anchors = [];
   state.nudge = 0;
-  offer(null);
   $('undo').hidden = false;
   update();
+}
+
+// Aligns to a subtitle that is known to fit the film: no listening needed.
+async function useReference(file) {
+  if (!state.source.length) return say('needBoth');
+  say('matching');
+  const reference = parseSubtitles(decodeBytes(new Uint8Array(await file.arrayBuffer())).text);
+  if (!reference.length) return say('noCues');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const result = alignToReference(state.source, reference);
+  useCues(result.cues, 1, true);
+  say(result.matched >= 0.5 ? 'referenced' : 'weakReference');
+  $('message').textContent += ` %${Math.round(result.matched * 100)}`;
 }
 
 async function autoSync() {
   if (state.job) return state.job.abort();
   const { media, source } = state;
   if (!media || !source.length) return say('needBoth');
-  offer(null);
   const job = (state.job = new AbortController());
   $('auto').textContent = t('cancel');
   say('working');
@@ -172,11 +182,15 @@ async function autoSync() {
     await new Promise((resolve) => setTimeout(resolve, 30));
     const found = findSync(source, activity);
     if (found.confident) {
-      useSync(found);
+      useCues(applySync(source, found), found.ratio);
       // Tell people when nothing moved, so it does not look like a failure.
       say(Math.abs(found.shift) <= 200 && found.ratio === 1 ? 'alreadyFits' : 'synced');
+    } else if (found.score > 0.12) {
+      // Probably made for another release: let the offset vary along the film.
+      const scaled = applySync(source, { shift: 0, ratio: found.ratio });
+      useCues(applyPieces(source, alignPieces(scaled, activity, found.shift), found.ratio), found.ratio, true);
+      say('approximate');
     } else {
-      if (found.score > 0) offer(found);
       say('unsure');
     }
   } catch (error) {
@@ -237,7 +251,6 @@ $('encoding').addEventListener('change', () => {
   const keep = cues.length === state.cues.length;
   state.source = state.cues = cues;
   state.ratio = 1;
-  offer(null);
   $('undo').hidden = true;
   if (!keep) state.anchors = [];
   renderList();
@@ -245,10 +258,15 @@ $('encoding').addEventListener('change', () => {
 });
 $('search').addEventListener('input', filter);
 $('auto').addEventListener('click', autoSync);
-$('force').addEventListener('click', () => { if (state.found) { useSync(state.found); say('synced'); } });
+$('reference').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) useReference(file);
+});
 $('undo').addEventListener('click', () => {
   state.cues = state.source;
   state.ratio = 1;
+  state.pieces = false;
   state.anchors = [];
   state.nudge = 0;
   $('undo').hidden = true;
