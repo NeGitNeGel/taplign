@@ -1,6 +1,6 @@
 const TR = {
   reference: 'Ya da filme oturan bir altyazıya göre eşle (dili fark etmez)',
-  approximate: 'Bu altyazı filmin başka bir sürümü için görünüyor; satırlar tek tek yerleştirildi. Çoğu oturur, hepsi değil (özellikle açılışı kontrol et). Çok daha doğru sonuç için filme oturan bir altyazı ekle (dili fark etmez).',
+  approximate: 'Bu altyazı filmin başka bir sürümü için görünüyor; satırlar tek tek yerleştirildi. Çoğu oturur, hepsi değil (özellikle açılışı kontrol et). Çok daha doğru sonuç için filme oturan bir altyazı ekle (dili fark etmez); yoksa README’deki betikle filmden üretebilirsin.',
   referenced: 'Referansa göre eşlendi. Birebir eşleşen satır oranı:', weakReference: 'Çok az satır eşleşti. Referansın bu filme oturduğunu kontrol et:',
   title: 'Altyazı kaymış mı? Tek tıkla düzelt.',
   lead: 'Videonu ve altyazı dosyanı bırak. taplign konuşmaları dinleyip satırları yerine taşır. Hiçbir şey yüklenmez.',
@@ -32,7 +32,7 @@ const TR = {
   remove: 'Sil',
 };
 const EN = {
-  approximate: 'This subtitle seems made for another release, so each line was placed on its own. Expect most lines to fit, not all (check the opening). For a much better result, add a subtitle that already fits (any language).',
+  approximate: 'This subtitle seems made for another release, so each line was placed on its own. Expect most lines to fit, not all (check the opening). For a much better result, add a subtitle that already fits (any language), or make one from the film with the script in the README.',
   referenced: 'Matched to the reference. Lines matched exactly:', weakReference: 'Only a few lines matched. Check that the reference fits this film:',
   working: 'Listening to the audio…', synced: 'Synced automatically. Play a few lines to check.',
   unsure: 'I am not sure. This subtitle is probably for a different release of the film; try one that names the same release (BluRay, WEB and so on), or sync by hand below.',

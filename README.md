@@ -40,6 +40,7 @@ ffmpeg -i film.mkv -vn -ac 2 -c:a aac audio.m4a
 When the offset changes along the film, one shift cannot fix it.
 
 - **From the audio:** taplign places each line on its own. The result is approximate, and it only follows changes within 30 s of the main offset: in the film below the opening minutes stayed wrong.
+- **No fitting subtitle at hand?** `tools/make_reference.py` writes one from the film's speech with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), on your computer (`pip install faster-whisper "av<17"`, then `python tools/make_reference.py film.mp4`). The words do not need to be right, only the timing. It took about 12 minutes for a 2 h 52 min film on a laptop CPU.
 - **From a reference subtitle:** if you have one that already fits the film, in any language, add it under the button. Your lines take its timing. This is instant, needs no audio and is more accurate.
 
 Measured once on one real 2 h 52 min film with a subtitle made for a different release, counting lines that start within 0.5 s of a line in a subtitle known to fit:
@@ -49,6 +50,7 @@ Measured once on one real 2 h 52 min film with a subtitle made for a different r
 | Unchanged (same as chance) | 18% |
 | One shift for the whole film | 34% |
 | Line by line, from the audio | 68–69% |
+| From a reference made by Whisper (`base` model) | 76% |
 | From a reference subtitle | 80–81% |
 
 Lines that the two translations split differently cannot match, so 100% is not reachable with this measure.

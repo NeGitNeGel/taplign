@@ -143,7 +143,12 @@ export function alignPieces(cues, activity, base, { range = 30000, step = 100, j
   const drift = (slope * step) / 1000;
   let score = new Float64Array(states);
   const back = [];
+  const prefix = new Int32Array(states);
+  let previous = cues[0].start;
   for (const cue of cues) {
+    // Lines keep their order, so the offset cannot fall by more than the gap.
+    const room = Math.floor(Math.max(0, cue.start - previous) / step);
+    previous = cue.start;
     const value = score.slice();
     const from = new Int32Array(states).map((_, i) => i);
     const take = (i, j, cost) => {
@@ -151,9 +156,9 @@ export function alignPieces(cues, activity, base, { range = 30000, step = 100, j
     };
     for (let i = 1; i < states; i++) take(i, i - 1, drift);
     for (let i = states - 2; i >= 0; i--) take(i, i + 1, drift);
-    let best = 0;
-    for (let i = 1; i < states; i++) if (score[i] > score[best]) best = i;
+    for (let i = 1; i < states; i++) prefix[i] = score[i] > score[prefix[i - 1]] ? i : prefix[i - 1];
     for (let i = 0; i < states; i++) {
+      const best = prefix[Math.min(states - 1, i + room)];
       if (score[best] - jump > value[i]) { value[i] = score[best] - jump; from[i] = best; }
       const offset = base - range + i * step;
       const a = Math.round((cue.start + offset) / FRAME_MS), b = Math.round((cue.end + offset) / FRAME_MS);
