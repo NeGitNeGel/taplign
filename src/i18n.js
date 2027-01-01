@@ -1,6 +1,11 @@
 const TR = {
-  title: 'Altyazı kaymış mı? Duyduğun repliğe dokun.',
-  lead: 'Videonu ve altyazı dosyanı bırak. Hiçbir şey yüklenmez.',
+  title: 'Altyazı kaymış mı? Tek tıkla düzelt.',
+  lead: 'Videonu ve altyazı dosyanı bırak. taplign konuşmaları dinleyip satırları yerine taşır. Hiçbir şey yüklenmez.',
+  auto_: '⚡ Otomatik eşle', force: 'Yine de uygula', undo: 'Geri al', manual: 'Ya da elle yap:',
+  working: 'Ses dinleniyor…', synced: 'Otomatik eşlendi. Birkaç satırı oynatıp kontrol et.',
+  unsure: 'Emin değilim (gürültü, yoğun müzik ya da yanlış altyazı olabilir). Aşağıdan elle eşleyebilirsin.',
+  noAudio: 'Bu dosyanın sesi okunamadı (biçim desteklenmiyor ya da dosya çok büyük). Yalnızca ses dosyasını deneyebilir ya da elle eşleyebilirsin.',
+  needBoth: 'Önce hem video/ses hem altyazı dosyasını ekle.',
   drop: 'Dosyaları buraya bırak ya da seçmek için tıkla',
   dropHint: 'Video veya ses + .srt / .vtt',
   demo: 'Örneği dene',
@@ -16,17 +21,21 @@ const TR = {
   needVideo: 'Şimdi video ya da ses dosyasını ekle.',
   badVideo: 'Tarayıcı bu videoyu oynatamıyor. MP4 veya WebM dene. İnce ayar ve indirme yine çalışır.',
   noCues: 'Bu dosyada altyazı satırı bulunamadı.',
-  demoNote: 'Örnek: her bip bir satırın yeridir. Bipi duyunca o satırda “Şimdi”ye bas.',
+  demoNote: 'Örnek: her ses bir satırın yeridir ve altyazı bilerek kaydırıldı. “Otomatik eşle”ye bas.',
   remove: 'Sil',
 };
 const EN = {
+  working: 'Listening to the audio…', synced: 'Synced automatically. Play a few lines to check.',
+  unsure: 'I am not sure about this one (noise, loud music or the wrong subtitle). You can sync by hand below.',
+  noAudio: 'Could not read the audio (unsupported format or file too large). Try an audio-only file, or sync by hand.',
+  needBoth: 'Add both the video or audio and the subtitle file first.',
   search: 'Search lines', now: 'Now', auto: 'Automatic', shift: 'Shift', speed: 'Speed',
   uneven: 'Your taps disagree. Remove one and try again (unless the video has a cut).',
   needSub: 'Now add the subtitle file (.srt or .vtt).',
   needVideo: 'Now add the video or audio file.',
   badVideo: 'Your browser cannot play this video. Try MP4 or WebM. Fine tuning and download still work.',
   noCues: 'No subtitle lines found in this file.',
-  demoNote: 'Demo: each beep is where a line belongs. When you hear one, press “Now” on its line.',
+  demoNote: 'Demo: each tone is where a line belongs, and the subtitle is off on purpose. Press “Sync automatically”.',
   remove: 'Remove',
 };
 

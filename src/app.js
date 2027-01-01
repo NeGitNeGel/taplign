@@ -1,22 +1,28 @@
 import { ENCODINGS, decodeBytes, parseSubtitles, makeMapper, retime, formatTime, toSrt, toVtt } from './subs.js';
 import { demoAudio, demoSubtitles } from './demo.js';
+import { speechActivity, findSync, applySync } from './auto.js';
 import { t, translatePage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
-const state = { cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
+const state = { source: [], media: null, ratio: 1, found: null, cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
 
 const say = (key) => { $('message').textContent = key ? t(key) : ''; };
 const clock = (ms) => formatTime(ms, '.').slice(0, -2);
 
 function setMedia(blob) {
+  state.media = blob;
+  offer(null);
   URL.revokeObjectURL(state.url);
   state.url = URL.createObjectURL(blob);
   video.src = state.url;
 }
 
 function setCues(cues) {
-  state.cues = cues;
+  state.source = state.cues = cues;
+  state.ratio = 1;
+  offer(null);
+  $('undo').hidden = true;
   state.anchors = [];
   state.nudge = 0;
   renderList();
@@ -89,8 +95,8 @@ function update() {
     return li;
   }));
   const first = state.cues[0];
-  const shift = first ? (state.timed[0].start - first.start) / 1000 : 0;
-  $('stats').textContent = `${t('shift')} ${shift >= 0 ? '+' : ''}${shift.toFixed(2)}s · ${t('speed')} ×${map.speed.toFixed(4)}`;
+  const shift = first ? (state.timed[0].start - state.source[0].start) / 1000 : 0;
+  $('stats').textContent = `${t('shift')} ${shift >= 0 ? '+' : ''}${shift.toFixed(2)}s · ${t('speed')} ×${(map.speed / state.ratio).toFixed(4)}`;
   if (map.uneven) say('uneven');
   else if ($('message').textContent === t('uneven')) say('');
   $('saveSrt').disabled = $('saveVtt').disabled = !state.cues.length;
@@ -122,6 +128,61 @@ function save(ext, write) {
   a.download = `${state.name}.synced.${ext}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Holds a low-confidence result until the user decides to use it anyway.
+function offer(found) {
+  state.found = found;
+  $('force').hidden = !found;
+}
+
+function useSync(found) {
+  state.cues = applySync(state.source, found);
+  state.ratio = found.ratio;
+  state.anchors = [];
+  state.nudge = 0;
+  offer(null);
+  $('undo').hidden = false;
+  update();
+}
+
+// Dialogue sits in the centre channel of surround audio; otherwise mix everything.
+function toMono(audio) {
+  if (audio.numberOfChannels >= 6) return audio.getChannelData(2);
+  const mono = new Float32Array(audio.length);
+  for (let c = 0; c < audio.numberOfChannels; c++) {
+    const data = audio.getChannelData(c);
+    for (let i = 0; i < mono.length; i++) mono[i] += data[i] / audio.numberOfChannels;
+  }
+  return mono;
+}
+
+async function autoSync() {
+  const { media, source } = state;
+  if (!media || !source.length) return say('needBoth');
+  offer(null);
+  $('auto').disabled = true;
+  say('working');
+  try {
+    const context = new OfflineAudioContext(1, 1, 8000);
+    const audio = await context.decodeAudioData(await media.arrayBuffer());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const found = findSync(source, speechActivity(toMono(audio), audio.sampleRate));
+    // Another file may have been loaded while we were listening.
+    if (media !== state.media || source !== state.source) return say('');
+    if (found.confident) {
+      useSync(found);
+      say('synced');
+    } else {
+      if (found.score > 0) offer(found);
+      say('unsure');
+    }
+  } catch (error) {
+    console.warn(error);
+    say('noAudio');
+  } finally {
+    $('auto').disabled = false;
+  }
 }
 
 function filter() {
@@ -170,12 +231,26 @@ $('encoding').addEventListener('change', () => {
   if (!state.bytes) return;
   const cues = readSubtitle();
   const keep = cues.length === state.cues.length;
-  state.cues = cues;
+  state.source = state.cues = cues;
+  state.ratio = 1;
+  offer(null);
+  $('undo').hidden = true;
   if (!keep) state.anchors = [];
   renderList();
   update();
 });
 $('search').addEventListener('input', filter);
+$('auto').addEventListener('click', autoSync);
+$('force').addEventListener('click', () => { if (state.found) { useSync(state.found); say('synced'); } });
+$('undo').addEventListener('click', () => {
+  state.cues = state.source;
+  state.ratio = 1;
+  state.anchors = [];
+  state.nudge = 0;
+  $('undo').hidden = true;
+  update();
+  say('');
+});
 $('saveSrt').addEventListener('click', () => save('srt', toSrt));
 $('saveVtt').addEventListener('click', () => save('vtt', toVtt));
 $('reset').addEventListener('click', () => location.reload());

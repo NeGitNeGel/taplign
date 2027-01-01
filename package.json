@@ -1,10 +1,10 @@
 {
   "name": "taplign",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Fix out-of-sync subtitles by tapping the line you hear. Runs in your browser.",
+  "description": "Fix out-of-sync subtitles automatically. Runs in your browser.",
   "engines": { "node": ">=20" },
   "scripts": { "test": "node --test" }
 }

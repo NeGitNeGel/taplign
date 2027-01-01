@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Fix out-of-sync subtitles by tapping the line you hear. Runs in your browser, uploads nothing.">
-<title>taplign: tap a line, fix the subtitles</title>
+<meta name="description" content="Automatically fix out-of-sync subtitles. Runs in your browser, uploads nothing.">
+<title>taplign: automatic subtitle sync in your browser</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,8 +17,8 @@
 
 <main>
   <section id="start">
-    <h1 data-t="title">Subtitles out of sync? Tap the line you hear.</h1>
-    <p class="lead" data-t="lead">Drop your video and subtitle file. Nothing is uploaded.</p>
+    <h1 data-t="title">Subtitles out of sync? Fix them in one click.</h1>
+    <p class="lead" data-t="lead">Drop your video and subtitle file. taplign listens for speech and moves the lines to match. Nothing is uploaded.</p>
     <label id="drop" tabindex="0">
       <input id="files" type="file" multiple accept="video/*,audio/*,.srt,.vtt,.mkv">
       <strong data-t="drop">Drop files here or click to choose</strong>
@@ -33,8 +33,14 @@
         <video id="video" controls playsinline></video>
         <div id="overlay" aria-live="off"></div>
       </div>
+      <div class="auto">
+        <button type="button" class="primary" id="auto" data-t="auto_">⚡ Sync automatically</button>
+        <button type="button" id="force" data-t="force" hidden>Apply anyway</button>
+        <button type="button" class="ghost" id="undo" data-t="undo" hidden>Undo</button>
+      </div>
       <p id="message" role="status"></p>
       <div class="panel">
+        <p class="manual" data-t="manual">Or do it by hand:</p>
         <ol class="steps">
           <li data-t="step1">Play until you hear a line near the start.</li>
           <li data-t="step2">Press “Now” on that line the moment it begins.</li>
@@ -50,7 +56,7 @@
           <button type="button" data-nudge="500">+0.5s</button>
         </div>
         <div class="row">
-          <button type="button" class="primary" id="saveSrt" data-t="saveSrt">Download .srt</button>
+          <button type="button" id="saveSrt" data-t="saveSrt">Download .srt</button>
           <button type="button" id="saveVtt">.vtt</button>
           <button type="button" class="ghost" id="reset" data-t="reset">Start over</button>
         </div>
