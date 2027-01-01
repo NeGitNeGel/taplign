@@ -70,25 +70,38 @@ export function parseSubtitles(text) {
   return cues.sort((a, b) => a.start - b.start);
 }
 
+// Real drift comes from frame rate mismatches, so speed is only ever one of these.
+export const RATIOS = [1, 25 / 23.976, 23.976 / 25, 25 / 24, 24 / 25, 24 / 23.976, 23.976 / 24];
+
+const spread = (values) => Math.max(...values) - Math.min(...values);
+
 // Anchors are { from: time in the file, to: time in the video }.
 // Returns a function mapping file time to video time, plus the overall speed.
+// A tap is never exactly on time, so taps never define an arbitrary speed: that
+// would turn half a second of error into minutes, or squash lines to nothing.
 export function makeMapper(anchors) {
-  const pts = [...anchors].sort((a, b) => a.from - b.from);
-  const shift = (d) => Object.assign((t) => t + d, { speed: 1, uneven: false });
-  if (!pts.length) return shift(0);
-  const first = pts[0], last = pts[pts.length - 1];
-  // Points close together cannot measure speed: one tap of error would dominate.
-  if (last.from - first.from < 60000) return shift(pts.reduce((s, p) => s + p.to - p.from, 0) / pts.length);
-  const slope = (a, b) => (b.to - a.to) / (b.from - a.from || 1);
-  const overall = slope(first, last);
-  const uneven = pts.slice(1).some((p, i) => Math.abs(slope(pts[i], p) - 1) > 0.08);
-  const map = (t) => {
-    if (t <= first.from) return first.to + (t - first.from) * overall;
-    if (t >= last.from) return last.to + (t - last.from) * overall;
-    const i = pts.findIndex((p) => p.from > t);
-    return pts[i - 1].to + (t - pts[i - 1].from) * slope(pts[i - 1], pts[i]);
+  const residuals = (r) => anchors.map((p) => p.to - r * p.from);
+  let ratio = 1;
+  if (anchors.length > 1) {
+    const plain = spread(residuals(1));
+    let best = plain;
+    for (const r of RATIOS) {
+      const s = spread(residuals(r));
+      // Another speed must explain the taps clearly better than "no drift".
+      if (s < best && s < 3000 && plain - s > 1000) [best, ratio] = [s, r];
+    }
+  }
+  const res = residuals(ratio);
+  const uneven = res.length > 1 && spread(res) > 1500;
+  const mean = res.length ? res.reduce((x, y) => x + y, 0) / res.length : 0;
+  // Taps that still disagree mean a cut in the video: follow the nearest tap.
+  const offset = (t) => {
+    if (!uneven) return mean;
+    let near = 0;
+    anchors.forEach((p, i) => { if (Math.abs(p.from - t) < Math.abs(anchors[near].from - t)) near = i; });
+    return res[near];
   };
-  return Object.assign(map, { speed: 1 / overall, uneven });
+  return Object.assign((t) => t * ratio + offset(t), { speed: 1 / ratio, ratio, uneven, offset });
 }
 
 // Applies anchors and a fine nudge. Cues that end before 0:00 are dropped.
@@ -96,9 +109,10 @@ export function retime(cues, anchors, nudge = 0) {
   const map = makeMapper(anchors);
   const out = [];
   for (const cue of cues) {
-    const end = Math.round(map(cue.end) + nudge);
+    const start = map(cue.start) + nudge;
+    const end = Math.round(start + (cue.end - cue.start) * map.ratio);
     if (end <= 0) continue;
-    out.push({ start: Math.max(0, Math.round(map(cue.start) + nudge)), end, text: cue.text });
+    out.push({ start: Math.max(0, Math.round(start)), end, text: cue.text });
   }
   return out;
 }

@@ -1,16 +1,18 @@
 import { ENCODINGS, decodeBytes, parseSubtitles, makeMapper, retime, formatTime, toSrt, toVtt } from './subs.js';
 import { demoAudio, demoSubtitles } from './demo.js';
-import { speechActivity, findSync, applySync } from './auto.js';
+import { findSync, applySync } from './auto.js';
+import { listen } from './listen.js';
 import { t, translatePage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
-const state = { source: [], media: null, ratio: 1, found: null, cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
+const state = { job: null, source: [], media: null, ratio: 1, found: null, cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
 
 const say = (key) => { $('message').textContent = key ? t(key) : ''; };
 const clock = (ms) => formatTime(ms, '.').slice(0, -2);
 
 function setMedia(blob) {
+  state.job?.abort();
   state.media = blob;
   offer(null);
   URL.revokeObjectURL(state.url);
@@ -78,7 +80,10 @@ function renderList() {
 
 function update() {
   const map = makeMapper(state.anchors);
-  state.timed = state.cues.map((c) => ({ start: map(c.start) + state.nudge, end: map(c.end) + state.nudge }));
+  state.timed = state.cues.map((c) => {
+    const start = map(c.start) + state.nudge;
+    return { start, end: start + (c.end - c.start) * map.ratio };
+  });
   const anchored = new Set(state.anchors.map((a) => a.index));
   [...$('cues').children].forEach((li, i) => {
     li.querySelector('time').textContent = clock(state.timed[i].start);
@@ -115,17 +120,21 @@ function paint() {
 
 function tap(index) {
   const to = video.currentTime * 1000 - state.nudge;
-  state.anchors = state.anchors.filter((a) => a.index !== index);
+  // Two lines cannot both start at the same moment: the newest tap wins.
+  state.anchors = state.anchors.filter((a) => a.index !== index && Math.abs(a.to - to) > 2000);
   state.anchors.push({ index, from: state.cues[index].start, to });
   state.anchors.sort((a, b) => a.from - b.from);
   update();
 }
 
 function save(ext, write) {
-  const url = URL.createObjectURL(new Blob([write(retime(state.cues, state.anchors, state.nudge))], { type: 'text/plain;charset=utf-8' }));
+  const out = retime(state.cues, state.anchors, state.nudge);
+  const url = URL.createObjectURL(new Blob([write(out)], { type: 'text/plain;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = `${state.name}.synced.${ext}`;
+  say('saved');
+  $('message').textContent += ` ${out.length}/${state.cues.length}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -146,30 +155,22 @@ function useSync(found) {
   update();
 }
 
-// Dialogue sits in the centre channel of surround audio; otherwise mix everything.
-function toMono(audio) {
-  if (audio.numberOfChannels >= 6) return audio.getChannelData(2);
-  const mono = new Float32Array(audio.length);
-  for (let c = 0; c < audio.numberOfChannels; c++) {
-    const data = audio.getChannelData(c);
-    for (let i = 0; i < mono.length; i++) mono[i] += data[i] / audio.numberOfChannels;
-  }
-  return mono;
-}
-
 async function autoSync() {
+  if (state.job) return state.job.abort();
   const { media, source } = state;
   if (!media || !source.length) return say('needBoth');
   offer(null);
-  $('auto').disabled = true;
+  const job = (state.job = new AbortController());
+  $('auto').textContent = t('cancel');
   say('working');
   try {
-    const context = new OfflineAudioContext(1, 1, 8000);
-    const audio = await context.decodeAudioData(await media.arrayBuffer());
+    const onProgress = (p) => { $('message').textContent = `${t('working')} %${Math.round(p * 100)}`; };
+    const activity = await listen(media, { onProgress, signal: job.signal });
+    // The user may have cancelled or loaded another file while we listened.
+    if (job.signal.aborted || media !== state.media || source !== state.source) return say('');
+    say('matching');
     await new Promise((resolve) => setTimeout(resolve, 30));
-    const found = findSync(source, speechActivity(toMono(audio), audio.sampleRate));
-    // Another file may have been loaded while we were listening.
-    if (media !== state.media || source !== state.source) return say('');
+    const found = findSync(source, activity);
     if (found.confident) {
       useSync(found);
       say('synced');
@@ -179,9 +180,11 @@ async function autoSync() {
     }
   } catch (error) {
     console.warn(error);
-    say('noAudio');
+    say(error.reason === 'codec' ? 'badCodec' : error.reason === 'size' ? 'tooBig' : 'noAudio');
+    if (error.codec) $('message').textContent += ` (${error.codec})`;
   } finally {
-    $('auto').disabled = false;
+    state.job = null;
+    $('auto').textContent = t('auto_');
   }
 }
 

@@ -69,3 +69,16 @@ test('repairs double-encoded Turkish and leaves good text alone', () => {
   assert.equal(repairMojibake('IÅŸÄ±k yaÄŸmuru'), 'Işık yağmuru');
   assert.equal(repairMojibake('Güzel bir gün, Ärger'), 'Güzel bir gün, Ärger');
 });
+
+const many = Array.from({ length: 200 }, (_, i) => ({ start: i * 50000, end: i * 50000 + 2000, text: String(i) }));
+
+test('taps made while the video is paused never squash or lose lines', () => {
+  const out = retime(many, [{ from: 0, to: 5000 }, { from: 500000, to: 6000 }, { from: 5000000, to: 7000 }]);
+  assert.ok(out.length > 100);
+  assert.ok(out.every((c) => c.end - c.start === 2000));
+});
+
+test('slightly late taps close together do not invent drift', () => {
+  const out = retime(many, [{ from: 0, to: 0 }, { from: 150000, to: 150600 }]);
+  assert.equal(out[199].start - many[199].start, 300);
+});
