@@ -20,13 +20,17 @@ function guessLegacy(bytes) {
   return 'windows-1252';
 }
 
+// windows-1252 characters for bytes 0x80-0x9F; a space marks an unused byte.
+const CP1252_HIGH = '\u20ac \u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152 \u017d  \u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153 \u017e\u0178';
+
 // Repairs UTF-8 text that was once read as windows-1252 and saved again ("Ä±" -> "ı").
 export function repairMojibake(text) {
   const marks = /Ã[\u0080-\u00bf‚-™Œ-žˆ˜]|Ä[±°ŸžŸ]|Å[ŸžÿƒÂ¸]/g;
   if ((text.match(marks) || []).length < 2) return text;
+  // Some Node versions decode windows-1252 as Latin-1, so the 0x80-0x9F range is spelled out.
   const table = new Map();
-  const all = decode(Uint8Array.from({ length: 256 }, (_, i) => i), 'windows-1252');
-  for (let i = 0; i < 256; i++) table.set(all[i], i);
+  for (let i = 0; i < 256; i++) table.set(String.fromCharCode(i), i);
+  [...CP1252_HIGH].forEach((ch, i) => { if (ch !== ' ') table.set(ch, 0x80 + i); });
   const out = [];
   for (const ch of text) {
     if (!table.has(ch)) return text;
