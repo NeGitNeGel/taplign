@@ -3,7 +3,8 @@ const TR = {
   lead: 'Videonu ve altyazı dosyanı bırak. taplign konuşmaları dinleyip satırları yerine taşır. Hiçbir şey yüklenmez.',
   auto_: '⚡ Otomatik eşle', force: 'Yine de uygula', undo: 'Geri al', manual: 'Ya da elle yap:',
   working: 'Ses dinleniyor…', synced: 'Otomatik eşlendi. Birkaç satırı oynatıp kontrol et.',
-  unsure: 'Emin değilim (gürültü, yoğun müzik ya da yanlış altyazı olabilir). Aşağıdan elle eşleyebilirsin.',
+  unsure: 'Emin değilim. Bu altyazı büyük olasılıkla filmin başka bir sürümü için; aynı sürüm adını taşıyan (BluRay, WEB vb.) başka bir altyazı dene. Ya da aşağıdan elle eşle.',
+  alreadyFits: 'Bu altyazı zaten filme oturuyor, kaydırmaya gerek yok. Olduğu gibi kullanabilirsin.',
   noAudio: 'Bu dosyanın sesi okunamadı. MP4 ya da MKV dene, ya da elle eşle.',
   badCodec: 'Tarayıcın bu ses biçimini çözemiyor. Sesi AAC’ye çevirip tekrar dene (README’de komut var) ya da elle eşle.',
   tooBig: 'Bu biçim yalnızca 600 MB’a kadar okunabiliyor. MP4 ya da MKV kullan.',
@@ -29,7 +30,8 @@ const TR = {
 };
 const EN = {
   working: 'Listening to the audio…', synced: 'Synced automatically. Play a few lines to check.',
-  unsure: 'I am not sure about this one (noise, loud music or the wrong subtitle). You can sync by hand below.',
+  unsure: 'I am not sure. This subtitle is probably for a different release of the film; try one that names the same release (BluRay, WEB and so on), or sync by hand below.',
+  alreadyFits: 'This subtitle already fits the film, so nothing needed to move. You can use it as it is.',
   noAudio: 'Could not read the audio of this file. Try MP4 or MKV, or sync by hand.',
   badCodec: 'Your browser cannot decode this audio format. Convert the audio to AAC (command in the README) or sync by hand.',
   tooBig: 'This format can only be read up to 600 MB. Use MP4 or MKV.',

@@ -173,7 +173,8 @@ async function autoSync() {
     const found = findSync(source, activity);
     if (found.confident) {
       useSync(found);
-      say('synced');
+      // Tell people when nothing moved, so it does not look like a failure.
+      say(Math.abs(found.shift) <= 200 && found.ratio === 1 ? 'alreadyFits' : 'synced');
     } else {
       if (found.score > 0) offer(found);
       say('unsure');
