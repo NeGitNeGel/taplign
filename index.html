@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Fix out-of-sync subtitles by tapping the line you hear. Runs in your browser, uploads nothing.">
+<title>taplign: tap a line, fix the subtitles</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="."><img src="icon.svg" alt="" width="28" height="28">taplign</a>
+  <a class="src" href="https://github.com/NeGitNeGel/taplign">GitHub</a>
+</header>
+
+<main>
+  <section id="start">
+    <h1 data-t="title">Subtitles out of sync? Tap the line you hear.</h1>
+    <p class="lead" data-t="lead">Drop your video and subtitle file. Nothing is uploaded.</p>
+    <label id="drop" tabindex="0">
+      <input id="files" type="file" multiple accept="video/*,audio/*,.srt,.vtt,.mkv">
+      <strong data-t="drop">Drop files here or click to choose</strong>
+      <span data-t="dropHint">Video or audio + .srt / .vtt</span>
+    </label>
+    <button id="demo" class="ghost" type="button" data-t="demo">Try the demo</button>
+  </section>
+
+  <section id="work" hidden>
+    <div class="stage">
+      <div class="screen">
+        <video id="video" controls playsinline></video>
+        <div id="overlay" aria-live="off"></div>
+      </div>
+      <p id="message" role="status"></p>
+      <div class="panel">
+        <ol class="steps">
+          <li data-t="step1">Play until you hear a line near the start.</li>
+          <li data-t="step2">Press “Now” on that line the moment it begins.</li>
+          <li data-t="step3">Repeat near the end. This also fixes drift.</li>
+        </ol>
+        <ul id="anchors"></ul>
+        <p id="stats"></p>
+        <div class="row" id="nudges">
+          <span data-t="nudge">Fine tune</span>
+          <button type="button" data-nudge="-500">−0.5s</button>
+          <button type="button" data-nudge="-100">−0.1s</button>
+          <button type="button" data-nudge="100">+0.1s</button>
+          <button type="button" data-nudge="500">+0.5s</button>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="saveSrt" data-t="saveSrt">Download .srt</button>
+          <button type="button" id="saveVtt">.vtt</button>
+          <button type="button" class="ghost" id="reset" data-t="reset">Start over</button>
+        </div>
+        <div class="row">
+          <label for="encoding" data-t="encoding">Broken letters? Encoding</label>
+          <select id="encoding"></select>
+        </div>
+        <label class="ghost add"><span data-t="add">Add another file</span><input id="more" type="file" multiple accept="video/*,audio/*,.srt,.vtt,.mkv"></label>
+      </div>
+    </div>
+    <div class="list">
+      <input id="search" type="search" placeholder="Search lines" aria-label="Search lines">
+      <ol id="cues"></ol>
+    </div>
+  </section>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

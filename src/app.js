@@ -1,0 +1,185 @@
+import { ENCODINGS, decodeBytes, parseSubtitles, makeMapper, retime, formatTime, toSrt, toVtt } from './subs.js';
+import { demoAudio, demoSubtitles } from './demo.js';
+import { t, translatePage } from './i18n.js';
+
+const $ = (id) => document.getElementById(id);
+const video = $('video');
+const state = { cues: [], timed: [], anchors: [], nudge: 0, bytes: null, name: 'subtitles', url: '', active: -1 };
+
+const say = (key) => { $('message').textContent = key ? t(key) : ''; };
+const clock = (ms) => formatTime(ms, '.').slice(0, -2);
+
+function setMedia(blob) {
+  URL.revokeObjectURL(state.url);
+  state.url = URL.createObjectURL(blob);
+  video.src = state.url;
+}
+
+function setCues(cues) {
+  state.cues = cues;
+  state.anchors = [];
+  state.nudge = 0;
+  renderList();
+  update();
+}
+
+function readSubtitle() {
+  const { text, encoding } = decodeBytes(state.bytes, $('encoding').value);
+  $('encoding').options[0].textContent = `${t('auto')}${$('encoding').value === 'auto' ? ` (${encoding})` : ''}`;
+  return parseSubtitles(text);
+}
+
+async function load(files) {
+  for (const file of files) {
+    if (/\.(srt|vtt)$/i.test(file.name)) {
+      state.bytes = new Uint8Array(await file.arrayBuffer());
+      state.name = file.name.replace(/\.(srt|vtt)$/i, '');
+      $('encoding').value = 'auto';
+      setCues(readSubtitle());
+    } else {
+      setMedia(file);
+    }
+  }
+  if (!files.length) return;
+  show(true);
+  say(!state.bytes && !state.cues.length ? 'needSub' : !state.cues.length ? 'noCues' : !video.getAttribute('src') ? 'needVideo' : '');
+}
+
+function show(working) {
+  $('start').hidden = working;
+  $('work').hidden = !working;
+}
+
+// Rows show the corrected time, so a tap visibly moves the whole list.
+function renderList() {
+  const rows = state.cues.map((cue, i) => {
+    const li = document.createElement('li');
+    const text = document.createElement('button');
+    text.type = 'button';
+    text.className = 'text';
+    text.dataset.seek = i;
+    text.append(document.createElement('time'), cue.text.replace(/<[^>]*>|\{[^}]*\}/g, ''));
+    const now = document.createElement('button');
+    now.type = 'button';
+    now.dataset.now = i;
+    now.textContent = t('now');
+    li.append(text, now);
+    return li;
+  });
+  $('cues').replaceChildren(...rows);
+  filter();
+}
+
+function update() {
+  const map = makeMapper(state.anchors);
+  state.timed = state.cues.map((c) => ({ start: map(c.start) + state.nudge, end: map(c.end) + state.nudge }));
+  const anchored = new Set(state.anchors.map((a) => a.index));
+  [...$('cues').children].forEach((li, i) => {
+    li.querySelector('time').textContent = clock(state.timed[i].start);
+    li.classList.toggle('anchored', anchored.has(i));
+  });
+  $('anchors').replaceChildren(...state.anchors.map((a, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.remove = i;
+    b.title = t('remove');
+    b.textContent = `#${a.index + 1} → ${clock(a.to)} ✕`;
+    li.append(b);
+    return li;
+  }));
+  const first = state.cues[0];
+  const shift = first ? (state.timed[0].start - first.start) / 1000 : 0;
+  $('stats').textContent = `${t('shift')} ${shift >= 0 ? '+' : ''}${shift.toFixed(2)}s · ${t('speed')} ×${map.speed.toFixed(4)}`;
+  if (map.uneven) say('uneven');
+  else if ($('message').textContent === t('uneven')) say('');
+  $('saveSrt').disabled = $('saveVtt').disabled = !state.cues.length;
+  paint();
+}
+
+function paint() {
+  const ms = video.currentTime * 1000;
+  const active = state.timed.findIndex((c) => ms >= c.start && ms < c.end);
+  const rows = $('cues').children;
+  rows[state.active]?.classList.remove('active');
+  rows[active]?.classList.add('active');
+  state.active = active;
+  $('overlay').textContent = active < 0 ? '' : state.cues[active].text.replace(/<[^>]*>|\{[^}]*\}/g, '');
+}
+
+function tap(index) {
+  const to = video.currentTime * 1000 - state.nudge;
+  state.anchors = state.anchors.filter((a) => a.index !== index);
+  state.anchors.push({ index, from: state.cues[index].start, to });
+  state.anchors.sort((a, b) => a.from - b.from);
+  update();
+}
+
+function save(ext, write) {
+  const url = URL.createObjectURL(new Blob([write(retime(state.cues, state.anchors, state.nudge))], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${state.name}.synced.${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function filter() {
+  const q = $('search').value.toLocaleLowerCase();
+  [...$('cues').children].forEach((li, i) => { li.hidden = !state.cues[i].text.toLocaleLowerCase().includes(q); });
+}
+
+translatePage();
+$('search').placeholder = t('search');
+$('search').setAttribute('aria-label', t('search'));
+$('encoding').append(new Option(t('auto'), 'auto'), ...ENCODINGS.map((e) => new Option(e, e)));
+
+for (const id of ['files', 'more']) {
+  $(id).addEventListener('change', (e) => { load([...e.target.files]); e.target.value = ''; });
+}
+$('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('files').click(); } });
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); load([...e.dataTransfer.files]); });
+
+$('demo').addEventListener('click', () => {
+  state.name = 'demo';
+  state.bytes = new TextEncoder().encode(toSrt(demoSubtitles()));
+  $('encoding').value = 'auto';
+  setMedia(demoAudio());
+  setCues(readSubtitle());
+  show(true);
+  say('demoNote');
+});
+
+$('cues').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.now) tap(+b.dataset.now);
+  else video.currentTime = Math.max(0, state.timed[+b.dataset.seek].start / 1000 - 1);
+});
+$('anchors').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { state.anchors.splice(+b.dataset.remove, 1); update(); }
+});
+$('nudges').addEventListener('click', (e) => {
+  const step = e.target.dataset.nudge;
+  if (step) { state.nudge += +step; update(); }
+});
+$('encoding').addEventListener('change', () => {
+  if (!state.bytes) return;
+  const cues = readSubtitle();
+  const keep = cues.length === state.cues.length;
+  state.cues = cues;
+  if (!keep) state.anchors = [];
+  renderList();
+  update();
+});
+$('search').addEventListener('input', filter);
+$('saveSrt').addEventListener('click', () => save('srt', toSrt));
+$('saveVtt').addEventListener('click', () => save('vtt', toVtt));
+$('reset').addEventListener('click', () => location.reload());
+video.addEventListener('timeupdate', paint);
+video.addEventListener('seeked', paint);
+video.addEventListener('error', () => { if (video.getAttribute('src')) say('badVideo'); });
+video.addEventListener('loadedmetadata', () => { if (state.cues.length && $('message').textContent === t('needVideo')) say(''); });
